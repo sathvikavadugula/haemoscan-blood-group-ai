@@ -1,5 +1,7 @@
 # HaemoScan AI — Fingerprint Blood Group Prediction
 
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/sathvikavadugula/haemoscan-blood-group-ai)
+
 A full-stack machine learning and computer vision web application built with **FastAPI**, **OpenCV**, **Scikit-learn**, and **TensorFlow** to analyze fingerprint images, visualize a 7-stage biometric preprocessing pipeline, benchmark multiple ML models, and serve an interactive dark-mode dashboard.
 
 > **Disclaimer:** Fingerprint-based blood group prediction is not clinically validated for real-world medical diagnostics. This project uses a synthetic dermatoglyphic dataset (`dataset/images/`) for educational ML and computer-vision demonstration. Always rely on standard laboratory serological tests for medical blood typing.

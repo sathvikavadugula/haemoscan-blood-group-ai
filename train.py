@@ -26,6 +26,7 @@ from sklearn.svm import SVC
 import tensorflow as tf
 from tensorflow.keras import callbacks, layers, models
 
+from cnn_runtime import export_keras_to_npz
 from preprocess import extract_classical_features, preprocess_image_pipeline
 
 np.random.seed(42)
@@ -251,6 +252,7 @@ def train_and_evaluate(data_dir: str | None = None):
         verbose=1,
     )
     cnn.save(MODEL_PATH)
+    export_keras_to_npz(MODEL_PATH)
     test_loss, _ = cnn.evaluate(X_test_img, y_test, verbose=0)
     cnn_probs = cnn.predict(X_test_img, verbose=0)
     cnn_pred = np.argmax(cnn_probs, axis=1)

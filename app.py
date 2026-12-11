@@ -9,11 +9,11 @@ from datetime import datetime, timezone
 import cv2
 import joblib
 import numpy as np
-import tensorflow as tf
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
+from cnn_runtime import WEIGHTS_PATH, NumpyCNNModel, overlay_cam
 from preprocess import (
     check_fingerprint_quality,
     estimate_ridge_metrics,
@@ -29,6 +29,7 @@ app.mount("/static", StaticFiles(directory="static"), name="static")
 
 MODEL = None
 GRAD_MODEL = None
+NP_MODEL = None
 RF_MODEL = None
 SVM_MODEL = None
 
@@ -103,9 +104,15 @@ def log_scan(
 
 
 def get_models():
-    """Lazy-loads the CNN, Grad-CAM submodel, Random Forest, and SVM models."""
-    global MODEL, GRAD_MODEL, RF_MODEL, SVM_MODEL
-    if MODEL is None and os.path.exists(MODEL_PATH):
+    """Lazy-loads lightweight NumPy CNN (or TensorFlow fallback), Random Forest, and SVM."""
+    global MODEL, GRAD_MODEL, NP_MODEL, RF_MODEL, SVM_MODEL
+
+    if NP_MODEL is None and os.path.exists(WEIGHTS_PATH):
+        NP_MODEL = NumpyCNNModel(WEIGHTS_PATH)
+
+    if NP_MODEL is None and MODEL is None and os.path.exists(MODEL_PATH):
+        import tensorflow as tf
+
         MODEL = tf.keras.models.load_model(MODEL_PATH)
         try:
             GRAD_MODEL = tf.keras.models.Model(
@@ -121,15 +128,20 @@ def get_models():
     if SVM_MODEL is None and os.path.exists(SVM_PATH):
         SVM_MODEL = joblib.load(SVM_PATH)
 
-    return MODEL, GRAD_MODEL, RF_MODEL, SVM_MODEL
+    return NP_MODEL, MODEL, GRAD_MODEL, RF_MODEL, SVM_MODEL
 
 
 def compute_gradcam_overlay(img_gray: np.ndarray, img_input: np.ndarray, class_idx: int) -> np.ndarray:
-    _, grad_model, _, _ = get_models()
-    heatmap = None
+    np_model, _, grad_model, _, _ = get_models()
+    if np_model is not None:
+        _, cam = np_model.forward_with_cam(img_input, class_idx=class_idx)
+        return overlay_cam(img_gray, cam)
 
+    heatmap = None
     if grad_model is not None:
         try:
+            import tensorflow as tf
+
             with tf.GradientTape() as tape:
                 conv_outputs, predictions = grad_model(img_input, training=False)
                 loss = predictions[:, class_idx]
@@ -188,13 +200,16 @@ def _analyze_single_bytes(contents: bytes) -> dict:
     if not quality["is_valid"]:
         return {"valid": False, "quality": quality}
 
-    model, _, rf_model, svm_model = get_models()
-    if model is None:
+    np_model, model, _, rf_model, svm_model = get_models()
+    if np_model is None and model is None:
         raise HTTPException(status_code=503, detail="Trained CNN model not found. Run train.py first.")
 
     ridge_info = estimate_ridge_metrics(stages["binarized"], stages["enhanced"])
     img_input = (stages["enhanced"].astype(np.float32) / 255.0)[None, ..., None]
-    cnn_probs = model.predict(img_input, verbose=0)[0]
+    if np_model is not None:
+        cnn_probs = np_model.predict_probs(img_input)
+    else:
+        cnn_probs = model.predict(img_input, verbose=0)[0]
     pred_idx = int(np.argmax(cnn_probs))
     pred_bg = BLOOD_GROUPS[pred_idx]
 
@@ -435,4 +450,5 @@ def clear_history():
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run("app:app", host="127.0.0.1", port=8000, reload=False)
+    port = int(os.environ.get("PORT", 8000))
+    uvicorn.run("app:app", host="0.0.0.0", port=port, reload=False)

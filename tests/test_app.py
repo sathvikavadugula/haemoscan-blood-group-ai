@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 
 from app import app
+from cnn_runtime import WEIGHTS_PATH, NumpyCNNModel
 from preprocess import (
     check_fingerprint_quality,
     extract_classical_features,
@@ -94,3 +95,14 @@ def test_api_endpoints_and_predictions():
     csv_res = client.get("/api/history/export")
     assert csv_res.status_code == 200
     assert "prediction" in csv_res.text
+
+
+def test_numpy_cnn_weights_exist_and_predict():
+    assert os.path.exists(WEIGHTS_PATH)
+    np_model = NumpyCNNModel(WEIGHTS_PATH)
+    stages = preprocess_image_pipeline(os.path.join("static", "samples", "sample_A_pos.png"))
+    inp = (stages["enhanced"].astype(np.float32) / 255.0)[None, ..., None]
+    probs, cam = np_model.forward_with_cam(inp)
+    assert probs.shape == (8,)
+    assert abs(float(np.sum(probs)) - 1.0) < 1e-4
+    assert cam.shape == (16, 16)
