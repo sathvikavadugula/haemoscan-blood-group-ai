@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HaemoScan AI — Fingerprint Blood Group Prediction</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+    <div class="app-shell">
+        <aside class="sidebar">
+            <div class="brand">
+                <i class="fa-solid fa-droplet brand-icon"></i>
+                <div>
+                    <h2>HaemoScan<span>AI</span></h2>
+                    <p>Fingerprint Blood Typing</p>
+                </div>
+            </div>
+
+            <nav class="nav-links">
+                <button class="nav-btn active" data-tab="tab-predictor">
+                    <i class="fa-solid fa-fingerprint"></i>
+                    <span>Live Predictor</span>
+                </button>
+                <button class="nav-btn" data-tab="tab-eda">
+                    <i class="fa-solid fa-chart-pie"></i>
+                    <span>EDA &amp; Dataset</span>
+                </button>
+                <button class="nav-btn" data-tab="tab-metrics">
+                    <i class="fa-solid fa-chart-line"></i>
+                    <span>Accuracy &amp; ROC</span>
+                </button>
+                <button class="nav-btn" data-tab="tab-history">
+                    <i class="fa-solid fa-clock-rotate-left"></i>
+                    <span>Scan History</span>
+                </button>
+                <button class="nav-btn" data-tab="tab-about">
+                    <i class="fa-solid fa-circle-info"></i>
+                    <span>Science &amp; Info</span>
+                </button>
+            </nav>
+
+            <div class="sidebar-note">
+                <div class="status-pill">
+                    <span class="pulse-dot"></span>
+                    <span>CNN + RF + SVM Ready</span>
+                </div>
+                <p class="disclaimer-mini">Educational ML demo only. Not for clinical diagnosis.</p>
+            </div>
+        </aside>
+
+        <main class="main-area">
+            <header class="topbar">
+                <div>
+                    <h1 id="page-title">Live Fingerprint Predictor</h1>
+                    <p id="page-subtitle">Quality check, 7-stage preprocessing, minutiae detection, multi-finger voting, and Grad-CAM.</p>
+                </div>
+                <div class="badge-pill">
+                    <i class="fa-solid fa-brain"></i>
+                    <span>TensorFlow CNN &bull; Gabor &bull; Minutiae</span>
+                </div>
+            </header>
+
+            <!-- TAB 1: PREDICTOR -->
+            <section id="tab-predictor" class="tab-panel active">
+                <div class="predictor-grid">
+                    <div class="card">
+                        <div class="card-title-row">
+                            <div class="card-title" style="border:none; margin:0; padding:0;"><i class="fa-solid fa-upload"></i> Input Fingerprint</div>
+                            <div class="mode-switch">
+                                <button type="button" class="mode-btn active" id="mode-single-btn">Single</button>
+                                <button type="button" class="mode-btn" id="mode-multi-btn">Multi-Finger (2–5)</button>
+                            </div>
+                        </div>
+
+                        <div id="drop-zone" class="drop-zone">
+                            <i class="fa-solid fa-fingerprint upload-icon"></i>
+                            <p class="drop-main" id="drop-title">Drag &amp; drop fingerprint image here</p>
+                            <p class="drop-sub" id="drop-subtitle">PNG, JPG, BMP supported &bull; Non-fingerprints auto-rejected</p>
+                            <div class="upload-actions">
+                                <button type="button" id="browse-btn" class="btn-primary">Choose Image(s)</button>
+                                <button type="button" id="camera-btn" class="btn-secondary"><i class="fa-solid fa-camera"></i> Camera</button>
+                            </div>
+                            <input type="file" id="file-input" accept="image/*" hidden>
+                        </div>
+
+                        <div id="multi-queue-box" class="multi-queue hidden">
+                            <div class="multi-queue-head">
+                                <span id="multi-count-label">Selected: 0 / 5 fingers</span>
+                                <button type="button" id="multi-clear-btn" class="btn-link">Clear</button>
+                            </div>
+                            <div id="multi-file-list" class="multi-file-list"></div>
+                            <button type="button" id="multi-run-btn" class="btn-primary" style="width:100%; margin-top:0.65rem;" disabled>
+                                <i class="fa-solid fa-layer-group"></i> Run Ensemble Prediction
+                            </button>
+                        </div>
+
+                        <div class="samples-wrap">
+                            <h4>Or test single-scan sample fingerprints:</h4>
+                            <div class="samples-grid">
+                                <button class="sample-card" data-file="sample_A_pos.png">
+                                    <img src="/static/samples/sample_A_pos.png" alt="A+ Sample">
+                                    <span>Sample A+</span>
+                                </button>
+                                <button class="sample-card" data-file="sample_A_neg.png">
+                                    <img src="/static/samples/sample_A_neg.png" alt="A- Sample">
+                                    <span>Sample A-</span>
+                                </button>
+                                <button class="sample-card" data-file="sample_B_pos.png">
+                                    <img src="/static/samples/sample_B_pos.png" alt="B+ Sample">
+                                    <span>Sample B+</span>
+                                </button>
+                                <button class="sample-card" data-file="sample_B_neg.png">
+                                    <img src="/static/samples/sample_B_neg.png" alt="B- Sample">
+                                    <span>Sample B-</span>
+                                </button>
+                                <button class="sample-card" data-file="sample_AB_pos.png">
+                                    <img src="/static/samples/sample_AB_pos.png" alt="AB+ Sample">
+                                    <span>Sample AB+</span>
+                                </button>
+                                <button class="sample-card" data-file="sample_AB_neg.png">
+                                    <img src="/static/samples/sample_AB_neg.png" alt="AB- Sample">
+                                    <span>Sample AB-</span>
+                                </button>
+                                <button class="sample-card" data-file="sample_O_pos.png">
+                                    <img src="/static/samples/sample_O_pos.png" alt="O+ Sample">
+                                    <span>Sample O+</span>
+                                </button>
+                                <button class="sample-card" data-file="sample_O_neg.png">
+                                    <img src="/static/samples/sample_O_neg.png" alt="O- Sample">
+                                    <span>Sample O-</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card results-card">
+                        <div id="results-placeholder" class="placeholder-box">
+                            <i class="fa-solid fa-microscope"></i>
+                            <h3>Ready to Predict</h3>
+                            <p>Upload any fingerprint image, capture from camera, or click a sample card to run quality verification, Gabor &amp; minutiae extraction, and CNN classification.</p>
+                        </div>
+
+                        <div id="results-content" class="results-content hidden">
+                            <div class="prediction-hero-row">
+                                <div class="prediction-hero">
+                                    <div class="blood-badge" id="pred-group">--</div>
+                                    <div class="hero-meta">
+                                        <h2 id="pred-label">Predicted Blood Group</h2>
+                                        <p class="conf-text">Model Confidence: <strong id="pred-conf">--</strong> &bull; Quality: <strong id="pred-quality">--</strong></p>
+                                    </div>
+                                </div>
+                                <div class="report-actions">
+                                    <button type="button" id="download-report-btn" class="btn-secondary">
+                                        <i class="fa-solid fa-file-arrow-down"></i> Report
+                                    </button>
+                                    <button type="button" id="print-report-btn" class="btn-secondary">
+                                        <i class="fa-solid fa-print"></i> Print PDF
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div id="low-conf-banner" class="low-conf-banner hidden">
+                                <i class="fa-solid fa-circle-exclamation"></i>
+                                <span><strong>Low Confidence Warning (&lt; 60%):</strong> Try scanning a clearer fingerprint or switching to Multi-Finger Ensemble mode.</span>
+                            </div>
+
+                            <div class="kpi-strip six-col">
+                                <div class="kpi-item">
+                                    <span>ABO</span>
+                                    <strong id="pred-abo">--</strong>
+                                </div>
+                                <div class="kpi-item">
+                                    <span>Rh Factor</span>
+                                    <strong id="pred-rh">--</strong>
+                                </div>
+                                <div class="kpi-item">
+                                    <span>Ridge Count</span>
+                                    <strong id="pred-ridges">--</strong>
+                                </div>
+                                <div class="kpi-item">
+                                    <span>Ridge Density</span>
+                                    <strong id="pred-density">--</strong>
+                                </div>
+                                <div class="kpi-item">
+                                    <span>Endings</span>
+                                    <strong id="pred-endings">--</strong>
+                                </div>
+                                <div class="kpi-item">
+                                    <span>Bifurcations</span>
+                                    <strong id="pred-bifs">--</strong>
+                                </div>
+                            </div>
+
+                            <div class="consensus-strip" id="consensus-strip"></div>
+
+                            <div id="multi-breakdown-box" class="multi-breakdown hidden">
+                                <h4>Per-Finger Voting Breakdown</h4>
+                                <div id="multi-breakdown-list" class="finger-chips"></div>
+                            </div>
+
+                            <div class="chart-section">
+                                <h4>Class Probability Distribution</h4>
+                                <div class="mini-chart-box">
+                                    <canvas id="confidence-chart"></canvas>
+                                </div>
+                            </div>
+
+                            <div class="pipeline-section">
+                                <h4>7-Stage Preprocessing, Minutiae &amp; Grad-CAM Pipeline</h4>
+                                <div class="pipeline-row seven-col">
+                                    <div class="stage-box">
+                                        <img id="img-original" src="" alt="Original">
+                                        <span>1. Grayscale</span>
+                                    </div>
+                                    <div class="stage-box">
+                                        <img id="img-enhanced" src="" alt="CLAHE">
+                                        <span>2. CLAHE</span>
+                                    </div>
+                                    <div class="stage-box">
+                                        <img id="img-gabor" src="" alt="Gabor">
+                                        <span>3. Gabor</span>
+                                    </div>
+                                    <div class="stage-box">
+                                        <img id="img-binarized" src="" alt="Binarized">
+                                        <span>4. Binarized</span>
+                                    </div>
+                                    <div class="stage-box">
+                                        <img id="img-skeletonized" src="" alt="Skeleton">
+                                        <span>5. Skeleton</span>
+                                    </div>
+                                    <div class="stage-box">
+                                        <img id="img-minutiae" src="" alt="Minutiae">
+                                        <span>6. Minutiae</span>
+                                    </div>
+                                    <div class="stage-box">
+                                        <img id="img-heatmap" src="" alt="Grad-CAM">
+                                        <span>7. Grad-CAM</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="medical-warning">
+                                <i class="fa-solid fa-triangle-exclamation"></i>
+                                <span><strong>Important:</strong> Fingerprint-based blood typing is an educational ML demonstration trained on synthetic dermatoglyphic patterns. Always use clinical serological blood tests for medical decisions.</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB 2: EDA -->
+            <section id="tab-eda" class="tab-panel">
+                <div class="summary-row" id="eda-kpis">
+                    <div class="summary-card">
+                        <span>Total Images</span>
+                        <strong id="eda-total">--</strong>
+                    </div>
+                    <div class="summary-card">
+                        <span>Blood Group Classes</span>
+                        <strong id="eda-classes">--</strong>
+                    </div>
+                    <div class="summary-card">
+                        <span>Mean Ridges (Rh+)</span>
+                        <strong id="eda-rh-pos">--</strong>
+                    </div>
+                    <div class="summary-card">
+                        <span>Mean Ridges (Rh-)</span>
+                        <strong id="eda-rh-neg">--</strong>
+                    </div>
+                </div>
+
+                <div class="two-col-grid">
+                    <div class="card">
+                        <div class="card-title">Blood Group Distribution</div>
+                        <img class="chart-img" src="/static/images/eda_blood_group_dist.png" alt="Blood Group Distribution">
+                    </div>
+                    <div class="card">
+                        <div class="card-title">Pattern Composition by Blood Group</div>
+                        <img class="chart-img" src="/static/images/eda_pattern_by_blood_group.png" alt="Patterns by Blood Group">
+                    </div>
+                    <div class="card">
+                        <div class="card-title">Ridge Count by Rh Factor</div>
+                        <img class="chart-img" src="/static/images/eda_ridge_count_by_rh.png" alt="Ridge Count by Rh">
+                    </div>
+                    <div class="card">
+                        <div class="card-title">Age &amp; Gender Demographics</div>
+                        <img class="chart-img" src="/static/images/eda_demographics.png" alt="Demographics">
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB 3: METRICS & ROC -->
+            <section id="tab-metrics" class="tab-panel">
+                <div class="summary-row">
+                    <div class="summary-card">
+                        <span>CNN Test Accuracy</span>
+                        <strong id="metric-acc">--</strong>
+                    </div>
+                    <div class="summary-card">
+                        <span>Macro ROC-AUC</span>
+                        <strong id="metric-roc-macro">--</strong>
+                    </div>
+                    <div class="summary-card">
+                        <span>Weighted ROC-AUC</span>
+                        <strong id="metric-roc-weighted">--</strong>
+                    </div>
+                    <div class="summary-card">
+                        <span>Test Loss</span>
+                        <strong id="metric-loss">--</strong>
+                    </div>
+                </div>
+
+                <div class="two-col-grid">
+                    <div class="card">
+                        <div class="card-title">Model Benchmark (CNN vs Random Forest vs SVM)</div>
+                        <div class="history-canvas-box">
+                            <canvas id="comparison-chart"></canvas>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-title">Benchmark Metrics Table</div>
+                        <div class="table-wrap">
+                            <table class="metrics-table" id="comparison-table">
+                                <thead>
+                                    <tr>
+                                        <th>Model</th>
+                                        <th>Accuracy</th>
+                                        <th>Macro F1</th>
+                                        <th>Macro AUC</th>
+                                        <th>Weighted AUC</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr><td colspan="5">Loading benchmark...</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-title">Multi-Class ROC Curves (One-vs-Rest)</div>
+                        <div class="roc-wrap">
+                            <div class="roc-canvas-box">
+                                <canvas id="roc-chart"></canvas>
+                            </div>
+                            <div id="roc-toggles" class="roc-toggles"></div>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-title">Test Confusion Matrix</div>
+                        <img class="chart-img" src="/static/images/metrics_confusion_matrix.png" alt="Confusion Matrix">
+                    </div>
+
+                    <div class="card">
+                        <div class="card-title">Training &amp; Validation Curves</div>
+                        <div class="history-canvas-box">
+                            <canvas id="history-chart"></canvas>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-title">Per-Class Classification Report</div>
+                        <div class="table-wrap">
+                            <table class="metrics-table" id="report-table">
+                                <thead>
+                                    <tr>
+                                        <th>Class</th>
+                                        <th>Precision</th>
+                                        <th>Recall</th>
+                                        <th>F1-Score</th>
+                                        <th>AUC</th>
+                                        <th>Support</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr><td colspan="6">Loading metrics...</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB 4: SCAN HISTORY -->
+            <section id="tab-history" class="tab-panel">
+                <div class="card">
+                    <div class="card-title-row">
+                        <div class="card-title" style="border:none; margin:0; padding:0;"><i class="fa-solid fa-database"></i> Persistent Scan History (SQLite)</div>
+                        <div class="upload-actions">
+                            <a href="/api/history/export" class="btn-secondary" style="text-decoration:none;"><i class="fa-solid fa-file-csv"></i> Export CSV</a>
+                            <button type="button" id="clear-history-btn" class="btn-danger-outline"><i class="fa-solid fa-trash"></i> Clear</button>
+                        </div>
+                    </div>
+                    <div class="table-wrap" style="margin-top:1rem;">
+                        <table class="metrics-table" id="history-table">
+                            <thead>
+                                <tr>
+                                    <th>#</th>
+                                    <th>Timestamp</th>
+                                    <th>Mode</th>
+                                    <th>File(s)</th>
+                                    <th>Prediction</th>
+                                    <th>Confidence</th>
+                                    <th>Quality</th>
+                                    <th>Ridges</th>
+                                    <th>Minutiae (E/B)</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr><td colspan="9">No scans recorded yet.</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB 5: SCIENCE & INFO -->
+            <section id="tab-about" class="tab-panel">
+                <div class="card">
+                    <div class="card-title"><i class="fa-solid fa-flask"></i> How This Pipeline Works</div>
+                    <div class="info-grid">
+                        <div class="info-box">
+                            <h4>1. Quality Gate &amp; 7-Stage Preprocessing</h4>
+                            <p>Every scan passes a 2D FFT ridge-band periodicity and contrast gate to reject blank or non-fingerprint images, then runs Grayscale resize, CLAHE enhancement, 8-angle Gabor ridge filtering, adaptive thresholding, morphological skeletonization, and Crossing-Number minutiae extraction.</p>
+                        </div>
+                        <div class="info-box">
+                            <h4>2. Multi-Model Architecture</h4>
+                            <p>Benchmarks a 4-block TensorFlow CNN (with LayerNorm + GlobalAveragePooling2D + Grad-CAM) against Random Forest and RBF SVM classifiers trained on 44-dimensional Gabor, radial FFT, and minutiae feature vectors.</p>
+                        </div>
+                        <div class="info-box">
+                            <h4>3. Custom Real-Dataset Training</h4>
+                            <p>You can train on your own labeled dataset folder (<code>A+/</code>, <code>A-/</code>, ..., <code>O-/</code>) via <code>python train.py --data-dir your_dataset</code> to regenerate all models, EDA plots, and ROC metrics.</p>
+                        </div>
+                        <div class="info-box">
+                            <h4>4. Clinical Disclaimer</h4>
+                            <p>Published medical literature does not support fingerprint scanning as a clinically validated replacement for serological ABO/Rh blood typing. Treat this application strictly as a computer vision and ML showcase.</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- CAMERA MODAL -->
+    <div id="camera-modal" class="modal hidden">
+        <div class="modal-card">
+            <div class="card-title-row">
+                <div class="card-title" style="border:none; margin:0; padding:0;"><i class="fa-solid fa-camera"></i> Live Camera Capture</div>
+                <button type="button" id="close-camera-btn" class="btn-link">Close</button>
+            </div>
+            <p class="drop-sub" style="margin-top:0.5rem;">Hold a fingerprint close and well-lit inside the center frame, then capture.</p>
+            <video id="camera-video" autoplay playsinline class="camera-video"></video>
+            <canvas id="camera-canvas" width="256" height="256" hidden></canvas>
+            <p id="camera-error" class="text-danger hidden"></p>
+            <div class="upload-actions" style="margin-top:1rem;">
+                <button type="button" id="capture-frame-btn" class="btn-primary"><i class="fa-solid fa-circle-dot"></i> Capture &amp; Predict</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="/static/js/app.js"></script>
+</body>
+</html>

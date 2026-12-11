@@ -1,0 +1,30 @@
+{
+  "total_samples": 960,
+  "num_classes": 8,
+  "blood_group_counts": {
+    "A+": 120,
+    "A-": 120,
+    "B+": 120,
+    "B-": 120,
+    "AB+": 120,
+    "AB-": 120,
+    "O+": 120,
+    "O-": 120
+  },
+  "pattern_counts": {
+    "whorl": 252,
+    "loop": 242,
+    "arch": 240,
+    "composite": 226
+  },
+  "rh_positive_mean_ridges": 18.45,
+  "rh_negative_mean_ridges": 10.13,
+  "age_range": [
+    18,
+    65
+  ],
+  "gender_counts": {
+    "Female": 504,
+    "Male": 456
+  }
+}
